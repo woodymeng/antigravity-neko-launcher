@@ -45,9 +45,15 @@ if (!(Test-Path ("${env:ProgramFiles(x86)}" + $runtime)) -and !(Test-Path ($env:
     $setup = Start-Process $installer -ArgumentList '/silent','/install' -Wait -PassThru
     Write-Host "WebView2 setup exit code $($setup.ExitCode)"
 }
-$diagnostic = Join-Path $env:RUNNER_TEMP 'neko-preview.log'
-# Smoke mode uses defaults, never launches Antigravity, and requires actual video playback.
-$preview = Start-Process -FilePath "$package\app\$ExeName" -ArgumentList '--smoke-test' -RedirectStandardError $diagnostic -PassThru
+# Keep the process handle open to retrieve the exit code on Windows PowerShell 5.1.
+$start = New-Object System.Diagnostics.ProcessStartInfo
+$start.FileName = "$package\app\$ExeName"
+$start.Arguments = '--smoke-test'
+$start.UseShellExecute = $false
+$start.RedirectStandardError = $true
+$preview = [Diagnostics.Process]::Start($start)
+$errors = $preview.StandardError.ReadToEndAsync()
 if (!$preview.WaitForExit(30000)) { throw 'Preview timeout.' }
-Get-Content -LiteralPath $diagnostic
+Write-Host $errors.Result
 if ($preview.ExitCode -ne 0) { throw "Preview failed ($($preview.ExitCode)). Check WebView2 and H.264 support." }
+Write-Host 'WebView2 preview reached the video handoff.'
