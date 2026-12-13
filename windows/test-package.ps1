@@ -32,7 +32,22 @@ if ((Get-FileHash -LiteralPath $desktop).Hash -ne $hash -or (Test-Path $Links[1]
 }
 Remove-Item -LiteralPath $desktop
 
+# Some Windows Server runner images have Edge but no WebView2 runtime.
+$runtime = "\Microsoft\EdgeWebView\Application\*\msedgewebview2.exe"
+if (!(Test-Path ("${env:ProgramFiles(x86)}" + $runtime)) -and !(Test-Path ($env:LOCALAPPDATA + $runtime))) {
+    Write-Host 'Provisioning WebView2 for the disposable runner'
+    $installer = Join-Path $env:RUNNER_TEMP 'MicrosoftEdgeWebview2Setup.exe'
+    Invoke-WebRequest -UseBasicParsing 'https://go.microsoft.com/fwlink/p/?LinkId=2124703' -OutFile $installer
+    $signature = Get-AuthenticodeSignature $installer
+    if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Subject -notmatch 'CN=Microsoft Corporation,') {
+        throw 'WebView2 installer signature verification failed.'
+    }
+    $setup = Start-Process $installer -ArgumentList '/silent','/install' -Wait -PassThru
+    Write-Host "WebView2 setup exit code $($setup.ExitCode)"
+}
+$diagnostic = Join-Path $env:RUNNER_TEMP 'neko-preview.log'
 # Smoke mode uses defaults, never launches Antigravity, and requires actual video playback.
-$preview = Start-Process -FilePath "$package\app\$ExeName" -ArgumentList '--smoke-test' -PassThru
+$preview = Start-Process -FilePath "$package\app\$ExeName" -ArgumentList '--smoke-test' -RedirectStandardError $diagnostic -PassThru
 if (!$preview.WaitForExit(30000)) { throw 'Preview timeout.' }
+Get-Content -LiteralPath $diagnostic
 if ($preview.ExitCode -ne 0) { throw "Preview failed ($($preview.ExitCode)). Check WebView2 and H.264 support." }

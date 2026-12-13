@@ -168,7 +168,8 @@ internal sealed class Splash : Window
         closing = true;
         deadline.Stop();
         Dispatcher.BeginInvoke(() => {
-            if (!smoke) MessageBox.Show($"Check Microsoft Edge WebView2 Runtime.\n{error.Message}", "Antigravity Neko Boot");
+            if (smoke) Console.Error.WriteLine(error);
+            else MessageBox.Show($"Check Microsoft Edge WebView2 Runtime.\n{error.Message}", "Antigravity Neko Boot");
             Exit(1);
         });
     }

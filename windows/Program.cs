@@ -78,7 +78,8 @@ internal static class Program
         }
         catch (Exception ex)
         {
-            if (!smoke) MessageBox.Show(ex.Message, "Antigravity Neko Boot", MessageBoxButton.OK, MessageBoxImage.Error);
+            if (smoke) Console.Error.WriteLine(ex);
+            else MessageBox.Show(ex.Message, "Antigravity Neko Boot", MessageBoxButton.OK, MessageBoxImage.Error);
             return 1;
         }
     }
