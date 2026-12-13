@@ -1,0 +1,7 @@
+.DS_Store
+dist/
+.build_tmp/
+windows/bin/
+windows/obj/
+*.log
+HANDOFF_FOR_CODEX.md

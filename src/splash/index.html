@@ -1,0 +1,717 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Antigravity Neko Boot Hybrid</title>
+<style>
+  :root {
+    --c-neon-1: #00e5ff;
+    --c-neon-2: #ff4fd8;
+    --c-carbon-1: #9d7bff;
+    --c-hydro-1: #38bdf8;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: transparent;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "PingFang SC", "Hiragino Sans GB", sans-serif;
+  }
+
+  .stage {
+    position: relative;
+    width: 100vw;
+    height: 100vh;
+    border-radius: 22px;
+    overflow: hidden;
+    background: transparent;
+    box-shadow: inset 0 0 0 1px rgba(175, 200, 255, 0.28);
+    cursor: pointer;
+  }
+
+  /* Opaque dark cosmic backdrop for Act 1-2 (fades to transparent when Veo video kicks in) */
+  .intro-backdrop {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    background: radial-gradient(ellipse at 50% 44%, #181a3a 0%, #0a0c1e 60%, #050610 100%);
+    opacity: 1;
+    transition: opacity 0.36s ease-out;
+  }
+  .intro-backdrop.revealed {
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  /* Fallback static trio artwork (only shown if no MP4 video is bundled) */
+  .fallback-art {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    display: none;
+  }
+  .fallback-art.active { display: block; }
+  .fallback-art img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transform: scale(1.06);
+    transition: transform 3.2s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  .fallback-art.zoom img { transform: scale(1.0); }
+
+  /* Fullscreen Canvas for Starfield, Beams & Light Floating Stardust */
+  #fxCanvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 3;
+    pointer-events: none;
+  }
+
+  /* Act 1: Holographic Periodic Table Grid */
+  .ptable-layer {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    opacity: 0;
+    transform: scale(1.06);
+    transition: opacity 0.48s ease, transform 0.85s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  .ptable-layer.show { opacity: 1; transform: scale(1); }
+  .ptable-layer.hide { opacity: 0; transform: scale(1.14); transition: opacity 0.42s ease, transform 0.48s ease; }
+
+  .ptable-caption {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 11px;
+    letter-spacing: 3px;
+    color: rgba(175, 205, 255, 0.72);
+    text-shadow: 0 0 12px rgba(0, 229, 255, 0.45);
+  }
+
+  .ptable-grid {
+    display: grid;
+    grid-template-columns: repeat(18, min(42px, 4.4vw));
+    grid-template-rows: repeat(7, min(42px, 4.4vw));
+    gap: min(5px, 0.52vw);
+    transform: perspective(900px) rotateX(8deg);
+  }
+
+  .pt-cell {
+    border-radius: 6px;
+    border: 1px solid rgba(158, 178, 255, 0.22);
+    background: rgba(20, 26, 58, 0.42);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    color: rgba(190, 206, 255, 0.46);
+    font-size: 11px;
+    font-weight: 600;
+    position: relative;
+    transition: all 0.36s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .pt-cell.empty { border: none; background: transparent; }
+  .pt-cell .num {
+    position: absolute;
+    top: 3px;
+    left: 4px;
+    font-size: 7px;
+    opacity: 0.65;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+  .pt-cell.lit-h {
+    border-color: rgba(56, 189, 248, 0.98);
+    background: rgba(56, 189, 248, 0.28);
+    color: #e0f2fe;
+    box-shadow: 0 0 24px rgba(56, 189, 248, 0.85), inset 0 0 10px rgba(224, 242, 254, 0.55);
+    transform: scale(1.22);
+    z-index: 5;
+  }
+  .pt-cell.lit-c {
+    border-color: rgba(157, 123, 255, 0.98);
+    background: rgba(157, 123, 255, 0.32);
+    color: #ede9fe;
+    box-shadow: 0 0 24px rgba(157, 123, 255, 0.88), inset 0 0 10px rgba(221, 214, 254, 0.55);
+    transform: scale(1.22);
+    z-index: 5;
+  }
+  .pt-cell.lit-ne {
+    border-color: rgba(255, 79, 216, 0.98);
+    background: linear-gradient(135deg, rgba(0, 229, 255, 0.34), rgba(255, 79, 216, 0.40));
+    color: #ffffff;
+    box-shadow: 0 0 28px rgba(255, 79, 216, 0.9), 0 0 16px rgba(0, 229, 255, 0.65);
+    transform: scale(1.26);
+    z-index: 6;
+  }
+
+  /* Act 2: Center Gemini Four-Point Star Pulse */
+  .core-layer {
+    position: absolute;
+    inset: 0;
+    z-index: 4;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.22s ease;
+  }
+  .core-layer.show { opacity: 1; }
+  .core-layer.burst { opacity: 0; transform: scale(2.1); transition: opacity 0.34s ease, transform 0.38s ease; }
+
+  .orbit-ring {
+    position: absolute;
+    border-radius: 50%;
+    border: 1.5px solid transparent;
+  }
+  .orbit-1 {
+    width: 196px; height: 196px;
+    border-top-color: var(--c-neon-1);
+    border-right-color: var(--c-neon-2);
+    animation: spinCW 1.8s linear infinite;
+    filter: drop-shadow(0 0 12px rgba(0, 229, 255, 0.75));
+  }
+  .orbit-2 {
+    width: 256px; height: 142px;
+    border-bottom-color: var(--c-carbon-1);
+    border-left-color: rgba(224, 231, 255, 0.8);
+    animation: spinOrbit2 2.2s linear infinite;
+  }
+  .orbit-3 {
+    width: 256px; height: 142px;
+    border-top-color: var(--c-hydro-1);
+    border-right-color: rgba(224, 242, 254, 0.85);
+    animation: spinOrbit3 2.0s linear infinite;
+  }
+
+  .gemini-star-wrap {
+    width: 112px;
+    height: 112px;
+    transform: scale(0.2) rotate(-45deg);
+    transition: transform 0.42s cubic-bezier(0.16, 1, 0.3, 1);
+    filter: drop-shadow(0 0 32px rgba(140, 205, 255, 0.95));
+  }
+  .core-layer.show .gemini-star-wrap { transform: scale(1.06) rotate(0deg); }
+
+  .shockwave {
+    position: absolute;
+    width: 84px;
+    height: 84px;
+    border-radius: 50%;
+    border: 2.5px solid rgba(210, 240, 255, 0.95);
+    opacity: 0;
+  }
+  .shockwave.boom { animation: shockBoom 0.65s cubic-bezier(0.12, 0.8, 0.2, 1) forwards; }
+
+  @keyframes spinCW { to { transform: rotate(360deg); } }
+  @keyframes spinOrbit2 { from { transform: rotate(-28deg) rotateZ(0deg); } to { transform: rotate(-28deg) rotateZ(-360deg); } }
+  @keyframes spinOrbit3 { from { transform: rotate(28deg) rotateZ(0deg); } to { transform: rotate(28deg) rotateZ(360deg); } }
+  @keyframes shockBoom {
+    0%   { transform: scale(0.45); opacity: 0.98; border-width: 3px; }
+    100% { transform: scale(8.5); opacity: 0; border-width: 0.5px; }
+  }
+
+  /* Flash Bridge between Act 2 (Periodic Table) -> Act 3 (Veo Live Animation) */
+  .bridge-flash {
+    position: absolute;
+    inset: 0;
+    z-index: 8;
+    pointer-events: none;
+    opacity: 0;
+    background: radial-gradient(circle at 50% 50%, rgba(255, 255, 255, 0.98) 0%, rgba(168, 224, 255, 0.72) 48%, rgba(185, 130, 255, 0.25) 100%);
+  }
+  .bridge-flash.pulse {
+    animation: bridgePulse 0.52s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  }
+  @keyframes bridgePulse {
+    0%   { opacity: 0; }
+    24%  { opacity: 0.88; }
+    100% { opacity: 0; }
+  }
+
+  /* Restraint Transparent HUD Overlay (keeps trio faces 100% unobstructed) */
+  .hud-layer {
+    position: absolute;
+    inset: 0;
+    z-index: 6;
+    pointer-events: none;
+    padding: 16px 20px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+
+  .hud-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    opacity: 0;
+    transform: translateY(-6px);
+    transition: opacity 0.38s ease, transform 0.38s ease;
+  }
+  .hud-top.show { opacity: 1; transform: translateY(0); }
+
+  .element-pills { display: flex; gap: 6px; }
+  .el-pill {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 10.5px;
+    font-weight: 700;
+    background: rgba(8, 10, 26, 0.52);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    color: rgba(255, 255, 255, 0.92);
+    opacity: 0.32;
+    transform: scale(0.92);
+    transition: all 0.28s ease;
+  }
+  .el-pill.active { opacity: 1; transform: scale(1); }
+  .el-pill .dot { width: 6px; height: 6px; border-radius: 50%; }
+  .el-pill.p-h .dot  { background: var(--c-hydro-1); box-shadow: 0 0 8px var(--c-hydro-1); }
+  .el-pill.p-c .dot  { background: var(--c-carbon-1); box-shadow: 0 0 8px var(--c-carbon-1); }
+  .el-pill.p-ne .dot { background: var(--c-neon-2); box-shadow: 0 0 8px var(--c-neon-2); }
+
+  .hud-status {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10px;
+    color: rgba(215, 228, 255, 0.82);
+    background: rgba(8, 10, 26, 0.48);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    padding: 5px 10px;
+    border-radius: 999px;
+    border: 1px solid rgba(165, 190, 255, 0.18);
+  }
+  .hud-status .ok { color: #4ade80; }
+
+  .hud-bottom {
+    background: linear-gradient(90deg, rgba(8, 10, 26, 0.76) 0%, rgba(12, 14, 34, 0.68) 70%, rgba(8, 10, 26, 0.74) 100%);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    border: 1px solid rgba(180, 205, 255, 0.20);
+    border-radius: 14px;
+    padding: 10px 16px 9px;
+    opacity: 0;
+    transform: translateY(10px);
+    transition: opacity 0.4s ease, transform 0.45s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  .hud-bottom.show { opacity: 1; transform: translateY(0); }
+
+  .caption-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 7px;
+  }
+  .quote-text {
+    font-size: 13.5px;
+    font-weight: 600;
+    color: rgba(255, 255, 255, 0.96);
+    text-shadow: 0 1px 10px rgba(0, 229, 255, 0.32);
+  }
+  .quote-cursor {
+    display: inline-block;
+    width: 2px;
+    height: 13px;
+    background: var(--c-neon-1);
+    margin-left: 3px;
+    vertical-align: middle;
+    animation: blink 0.7s step-end infinite;
+  }
+  @keyframes blink { 50% { opacity: 0; } }
+
+  .skip-hint {
+    flex-shrink: 0;
+    font-size: 10px;
+    color: rgba(210, 224, 255, 0.58);
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+
+  .progress-track {
+    width: 100%;
+    height: 3px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.14);
+    overflow: hidden;
+  }
+  .progress-fill {
+    width: 0%;
+    height: 100%;
+    border-radius: 999px;
+    background: linear-gradient(90deg, #38bdf8 0%, #9d7bff 46%, #ff4fd8 80%, #00e5ff 100%);
+    box-shadow: 0 0 10px rgba(0, 229, 255, 0.85);
+    transition: width 8.2s linear;
+  }
+
+  /* Act 4: Starlight Handoff Veil (blends smoothly with Veo final starburst) */
+  .handoff-veil {
+    position: absolute;
+    inset: 0;
+    z-index: 10;
+    pointer-events: none;
+    opacity: 0;
+    background: radial-gradient(circle at 50% 50%, rgba(255, 255, 255, 0.96) 0%, rgba(195, 232, 255, 0.65) 45%, rgba(168, 130, 255, 0.18) 100%);
+    transition: opacity 0.34s ease-out;
+  }
+  .handoff-veil.flash { opacity: 0.78; }
+</style>
+</head>
+<body>
+<div class="stage" id="stage">
+  <div class="fallback-art" id="fallbackArt"><img id="fallbackImg" alt="Gemini Neko Trio" /></div>
+  <div class="intro-backdrop" id="introBackdrop"></div>
+
+  <div class="ptable-layer" id="ptableLayer">
+    <div class="ptable-caption">GEMINI 4 PERIODIC CORE // ELEMENT IGNITION</div>
+    <div class="ptable-grid" id="ptableGrid"></div>
+  </div>
+
+  <canvas id="fxCanvas"></canvas>
+
+  <div class="core-layer" id="coreLayer">
+    <div class="shockwave" id="shockwave"></div>
+    <div class="orbit-ring orbit-1"></div>
+    <div class="orbit-ring orbit-2"></div>
+    <div class="orbit-ring orbit-3"></div>
+    <div class="gemini-star-wrap">
+      <svg viewBox="0 0 120 120" width="112" height="112" fill="none">
+        <defs>
+          <linearGradient id="gStar" x1="12" y1="12" x2="108" y2="108" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stop-color="#38bdf8"/>
+            <stop offset="36%" stop-color="#818cf8"/>
+            <stop offset="70%" stop-color="#f472b6"/>
+            <stop offset="100%" stop-color="#facc15"/>
+          </linearGradient>
+        </defs>
+        <path d="M60 6 C64 42, 78 56, 114 60 C78 64, 64 78, 60 114 C56 78, 42 64, 6 60 C42 56, 56 42, 60 6 Z"
+              fill="url(#gStar)" stroke="rgba(255,255,255,0.9)" stroke-width="2"/>
+      </svg>
+    </div>
+  </div>
+
+  <div class="bridge-flash" id="bridgeFlash"></div>
+
+  <div class="hud-layer">
+    <div class="hud-top" id="hudTop">
+      <div class="element-pills">
+        <div class="el-pill p-h" id="pillH"><span class="dot"></span>1 H · 氢基米</div>
+        <div class="el-pill p-c" id="pillC"><span class="dot"></span>6 C · 碳基米</div>
+        <div class="el-pill p-ne" id="pillNe"><span class="dot"></span>10 Ne · 氖基米</div>
+      </div>
+      <div class="hud-status">
+        ANTIGRAVITY <span class="ok">BOOT</span> · <span id="handoffState">INITIALIZING</span>
+      </div>
+    </div>
+
+    <div class="hud-bottom" id="hudBottom">
+      <div class="caption-row">
+        <div class="quote-text"><span id="quoteSpan"></span><span class="quote-cursor"></span></div>
+        <div class="skip-hint">ESC / CLICK</div>
+      </div>
+      <div class="progress-track">
+        <div class="progress-fill" id="progressFill"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="handoff-veil" id="handoffVeil"></div>
+</div>
+
+<script>
+(() => {
+  const QUOTES = [
+    "你说的极其对的喵w！碳·氖·氢三核共鸣，反重力引擎点火！",
+    "1H + 6C + 10Ne 同步上线——今天也要极其认真地写代码喵！",
+    "正在脱离地心引力……极其欢迎回到 Antigravity 工作台~"
+  ];
+
+  const PT_SYMBOLS = {
+    "0,0": [1, "H"], "0,17": [2, "He"],
+    "1,0": [3, "Li"], "1,1": [4, "Be"], "1,12": [5, "B"], "1,13": [6, "C"], "1,14": [7, "N"], "1,15": [8, "O"], "1,16": [9, "F"], "1,17": [10, "Ne"],
+    "2,0": [11, "Na"], "2,1": [12, "Mg"], "2,12": [13, "Al"], "2,13": [14, "Si"], "2,14": [15, "P"], "2,15": [16, "S"], "2,16": [17, "Cl"], "2,17": [18, "Ar"],
+    "3,0": [19, "K"], "3,1": [20, "Ca"], "3,12": [31, "Ga"], "3,13": [32, "Ge"], "3,14": [33, "As"], "3,15": [34, "Se"], "3,16": [35, "Br"], "3,17": [36, "Kr"]
+  };
+
+  const gridEl = document.getElementById("ptableGrid");
+  const cellRefs = {};
+  for (let r = 0; r < 7; r++) {
+    for (let c = 0; c < 18; c++) {
+      const div = document.createElement("div");
+      const key = r + "," + c;
+      const isRowEmpty = (r === 0 && c > 0 && c < 17) || ((r === 1 || r === 2) && c > 1 && c < 12) || (r === 6 && c < 2);
+      if (isRowEmpty) {
+        div.className = "pt-cell empty";
+      } else {
+        div.className = "pt-cell";
+        const info = PT_SYMBOLS[key];
+        if (info) {
+          div.innerHTML = `<span class="num">${info[0]}</span>${info[1]}`;
+          if (info[1] === "H") cellRefs.H = div;
+          if (info[1] === "C") cellRefs.C = div;
+          if (info[1] === "Ne") cellRefs.Ne = div;
+        }
+      }
+      gridEl.appendChild(div);
+    }
+  }
+
+  // Canvas FX: Beams + Subtle Floating Stardust
+  const canvas = document.getElementById("fxCanvas");
+  const ctx = canvas.getContext("2d");
+  let W = 960, H = 540, dpr = window.devicePixelRatio || 1;
+  let videoPhase = false;
+
+  function resize() {
+    W = window.innerWidth;
+    H = window.innerHeight;
+    canvas.width = Math.round(W * dpr);
+    canvas.height = Math.round(H * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  resize();
+  window.addEventListener("resize", resize);
+
+  const stars = Array.from({ length: 42 }, () => ({
+    x: Math.random() * W,
+    y: Math.random() * H,
+    r: 0.8 + Math.random() * 1.6,
+    vy: -(0.22 + Math.random() * 0.55),
+    alpha: 0.25 + Math.random() * 0.65,
+    hue: [195, 260, 315][Math.floor(Math.random() * 3)],
+    twinkle: Math.random() * Math.PI * 2
+  }));
+
+  const beams = [];
+  function spawnBeam(fromEl, color) {
+    if (!fromEl) return;
+    const rect = fromEl.getBoundingClientRect();
+    beams.push({
+      sx: rect.left + rect.width / 2,
+      sy: rect.top + rect.height / 2,
+      ex: W / 2,
+      ey: H / 2,
+      color,
+      t: 0
+    });
+  }
+
+  function renderFX() {
+    ctx.clearRect(0, 0, W, H);
+    const starAlphaScale = videoPhase ? 0.35 : 0.95;
+
+    for (const s of stars) {
+      s.y += s.vy;
+      s.twinkle += 0.06;
+      if (s.y < -10) { s.y = H + 10; s.x = Math.random() * W; }
+      const a = s.alpha * starAlphaScale * (0.65 + 0.35 * Math.sin(s.twinkle));
+      ctx.fillStyle = `hsla(${s.hue}, 95%, 86%, ${a.toFixed(3)})`;
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    for (let i = beams.length - 1; i >= 0; i--) {
+      const bm = beams[i];
+      bm.t += 0.036;
+      if (bm.t >= 1.28) { beams.splice(i, 1); continue; }
+      const p = Math.min(1, bm.t);
+      const tail = Math.max(0, bm.t - 0.38);
+      const cx = (bm.sx + bm.ex) / 2;
+      const cy = Math.min(bm.sy, bm.ey) - 62;
+      const pt = (u) => ({
+        x: (1 - u) * (1 - u) * bm.sx + 2 * (1 - u) * u * cx + u * u * bm.ex,
+        y: (1 - u) * (1 - u) * bm.sy + 2 * (1 - u) * u * cy + u * u * bm.ey
+      });
+      const headPos = pt(p);
+      const tailPos = pt(tail);
+      const grad = ctx.createLinearGradient(tailPos.x, tailPos.y, headPos.x, headPos.y);
+      grad.addColorStop(0, "rgba(255,255,255,0)");
+      grad.addColorStop(0.6, bm.color);
+      grad.addColorStop(1, "#ffffff");
+      ctx.strokeStyle = grad;
+      ctx.lineWidth = 3.4;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(tailPos.x, tailPos.y);
+      ctx.lineTo(headPos.x, headPos.y);
+      ctx.stroke();
+
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath();
+      ctx.arc(headPos.x, headPos.y, 4.4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    requestAnimationFrame(renderFX);
+  }
+  requestAnimationFrame(renderFX);
+
+  function playStarlightAndMeow(volume) {
+    try {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return;
+      const ac = new AudioCtx();
+      if (ac.state === "suspended") { ac.resume().catch(() => {}); }
+      const master = ac.createGain();
+      master.gain.value = volume / 0.72;
+      master.connect(ac.destination);
+      const now = ac.currentTime;
+
+      // Soft starlight arpeggio for Act 1-2
+      [523.25, 659.25, 783.99, 1046.5].forEach((freq, idx) => {
+        const osc = ac.createOscillator();
+        const gain = ac.createGain();
+        osc.type = "triangle";
+        osc.frequency.setValueAtTime(freq, now + idx * 0.055);
+        gain.gain.setValueAtTime(0.0001, now + idx * 0.055);
+        gain.gain.exponentialRampToValueAtTime(0.04, now + idx * 0.055 + 0.07);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + idx * 0.055 + 0.65);
+        osc.connect(gain).connect(master);
+        osc.start(now + idx * 0.055);
+        osc.stop(now + idx * 0.055 + 0.7);
+      });
+
+      // Cute subtle double meow when Neon smiles (t = 1.65s & 2.02s)
+      function synthMeow(offset, baseFreq, dur) {
+        const t0 = now + offset;
+        const osc = ac.createOscillator();
+        const filter = ac.createBiquadFilter();
+        const gain = ac.createGain();
+        osc.type = "sawtooth";
+        osc.frequency.setValueAtTime(baseFreq * 0.9, t0);
+        osc.frequency.exponentialRampToValueAtTime(baseFreq * 1.38, t0 + dur * 0.42);
+        osc.frequency.exponentialRampToValueAtTime(baseFreq * 0.95, t0 + dur);
+        filter.type = "bandpass";
+        filter.Q.setValueAtTime(4.2, t0);
+        filter.frequency.setValueAtTime(980, t0);
+        filter.frequency.exponentialRampToValueAtTime(2200, t0 + dur * 0.45);
+        filter.frequency.exponentialRampToValueAtTime(1150, t0 + dur);
+        gain.gain.setValueAtTime(0.0001, t0);
+        gain.gain.exponentialRampToValueAtTime(0.055, t0 + dur * 0.25);
+        gain.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+        osc.connect(filter).connect(gain).connect(master);
+        osc.start(t0);
+        osc.stop(t0 + dur + 0.04);
+      }
+      synthMeow(3.35, 640, 0.28);
+      synthMeow(3.75, 760, 0.34);
+    } catch (e) {}
+  }
+
+  function typeQuote(text) {
+    const el = document.getElementById("quoteSpan");
+    let i = 0;
+    const timer = setInterval(() => {
+      el.textContent = text.slice(0, ++i);
+      if (i >= text.length) clearInterval(timer);
+    }, 36);
+  }
+
+  function notifyHost(action) {
+    if (window.__windowsLauncher) return window.__windowsLauncher(action);
+    try { window.webkit?.messageHandlers?.launcher?.postMessage(action); } catch (e) {}
+  }
+
+  document.getElementById("stage").addEventListener("click", () => notifyHost("skip"));
+  window.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" || e.key === "Enter" || e.key === " ") notifyHost("skip");
+  });
+
+  window.__bootSequence = function(cfg) {
+    const { hasVideo, trioFile, soundEnabled } = cfg || {};
+
+    if (!hasVideo && trioFile) {
+      document.getElementById("fallbackImg").src = "../" + trioFile;
+      document.getElementById("fallbackArt").classList.add("active");
+    }
+
+    if (soundEnabled) playStarlightAndMeow(cfg.volume ?? 0.72);
+
+    // Act 1 (0.00s - 1.50s): Unhurried Holographic Periodic Table Awakening
+    const ptLayer = document.getElementById("ptableLayer");
+    const hudTop = document.getElementById("hudTop");
+    const hudBottom = document.getElementById("hudBottom");
+
+    requestAnimationFrame(() => {
+      ptLayer.classList.add("show");
+      hudTop.classList.add("show");
+      hudBottom.classList.add("show");
+      document.getElementById("progressFill").style.width = "100%";
+      typeQuote(QUOTES[Math.floor(Math.random() * QUOTES.length)]);
+    });
+
+    setTimeout(() => {
+      cellRefs.H?.classList.add("lit-h");
+      document.getElementById("pillH").classList.add("active");
+      spawnBeam(cellRefs.H, "#38bdf8");
+    }, 440);
+
+    setTimeout(() => {
+      cellRefs.C?.classList.add("lit-c");
+      document.getElementById("pillC").classList.add("active");
+      spawnBeam(cellRefs.C, "#9d7bff");
+    }, 860);
+
+    setTimeout(() => {
+      cellRefs.Ne?.classList.add("lit-ne");
+      document.getElementById("pillNe").classList.add("active");
+      spawnBeam(cellRefs.Ne, "#ff4fd8");
+    }, 1260);
+
+    // Act 2 (1.48s - 2.15s): Center Gemini Four-Point Star Charge & Pulse
+    const coreLayer = document.getElementById("coreLayer");
+    setTimeout(() => {
+      coreLayer.classList.add("show");
+      document.getElementById("shockwave").classList.add("boom");
+    }, 1480);
+
+    // Act 3 (2.15s): Flash Bridge -> Seamless Handoff to 6.5s Veo Live Animation!
+    setTimeout(() => {
+      document.getElementById("bridgeFlash").classList.add("pulse");
+      document.getElementById("handoffState").textContent = "ENGINE ACTIVE";
+      notifyHost("start-video");
+      videoPhase = true;
+      ptLayer.classList.add("hide");
+      coreLayer.classList.add("burst");
+      document.getElementById("introBackdrop").classList.add("revealed");
+      if (!hasVideo) {
+        document.getElementById("fallbackArt").classList.add("zoom");
+        setTimeout(() => notifyHost("handoff-ready"), 4200);
+      }
+    }, 2150);
+
+    // Speak "极其～" right when Neon smiles & raises the glowing star (only if soundEnabled)
+    if (soundEnabled) {
+      setTimeout(() => notifyHost("speak-jiqi"), 4550);
+    }
+  };
+
+  window.__triggerHandoff = function(matchedWindow) {
+    document.getElementById("handoffState").textContent = matchedWindow ? "WORKSPACE READY" : "LAUNCHED";
+    document.getElementById("handoffVeil").classList.add("flash");
+  };
+})();
+</script>
+</body>
+</html>
