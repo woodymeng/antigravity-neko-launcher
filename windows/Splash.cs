@@ -39,7 +39,8 @@ internal sealed class Splash : Window
         Width = Math.Min(960, Math.Min(SystemParameters.WorkArea.Width, SystemParameters.WorkArea.Height * 16 / 9) * .94);
         Height = Width * 9 / 16;
         Content = view;
-        Opacity = 0;
+        Opacity = 0.01;
+        view.DefaultBackgroundColor = System.Drawing.Color.FromArgb(255, 8, 10, 26);
         view.AllowExternalDrop = false;
         view.SizeChanged += (_, e) => view.Clip = new RectangleGeometry(new Rect(e.NewSize), 22, 22);
         PreviewMouseDown += (_, _) => Skip();
@@ -50,9 +51,15 @@ internal sealed class Splash : Window
         Closed += (_, _) => { closing = true; deadline.Stop(); poll.Stop(); view.Dispose(); };
     }
 
+    private void Trace(string message)
+    {
+        if (smoke) Console.Error.WriteLine($"{DateTime.UtcNow:HH:mm:ss.fff} {message}");
+    }
+
     private async void LoadStage(object sender, RoutedEventArgs e)
     {
         deadline.Start();
+        Trace("Window loaded");
         try
         {
             string page = new Uri(Settings.Asset("splash/index.html")).AbsoluteUri;
@@ -60,9 +67,12 @@ internal sealed class Splash : Window
             var options = new CoreWebView2EnvironmentOptions("--autoplay-policy=no-user-gesture-required");
             var env = await CoreWebView2Environment.CreateAsync(null, Path.Combine(Settings.Data, "WebView2"), options);
             if (closing) return;
+            Trace("WebView2 " + env.BrowserVersionString);
             await view.EnsureCoreWebView2Async(env);
             if (closing) return;
+            Trace("Composition control initialized");
             var web = view.CoreWebView2;
+            web.ProcessFailed += (_, e) => Trace("Browser process failed " + e.ProcessFailedKind);
             web.Settings.AreDefaultContextMenusEnabled = false;
             web.Settings.AreDevToolsEnabled = false;
             web.Settings.IsZoomControlEnabled = false;
@@ -72,6 +82,7 @@ internal sealed class Splash : Window
             web.NewWindowRequested += (_, args) => args.Handled = true;
             web.WebMessageReceived += (_, args) =>
             {
+                Trace($"Message {args.WebMessageAsJson}, same source {args.Source == page}");
                 if (closing || args.Source != page || !args.WebMessageAsJson.StartsWith('"')) return;
                 switch (args.TryGetWebMessageAsString())
                 {
@@ -89,18 +100,20 @@ internal sealed class Splash : Window
                 if (closing) return;
                 try
                 {
+                    Trace("Navigation " + nav.WebErrorStatus);
                     if (!nav.IsSuccess) throw new IOException($"Splash navigation failed ({nav.WebErrorStatus}).");
                     string? custom = Settings.Expand(config.CustomVideoPath);
                     string movie = File.Exists(custom) ? custom : Settings.Asset("videos/trio.mp4");
                     string? cue = new[] { "wav", "mp3", "m4a" }.Select(ext => Settings.Asset($"audio/jiqi.{ext}")).FirstOrDefault(File.Exists);
                     var json = JsonSerializer.Serialize(new {
-                        soundEnabled = config.SoundEnabled, volume = config.Volume,
+                        smoke, soundEnabled = config.SoundEnabled, volume = config.Volume,
                         handoffLeadSec = config.HandoffLeadSec,
                         video = new Uri(movie).AbsoluteUri, voice = cue == null ? null : new Uri(cue).AbsoluteUri
                     });
                     view.Focus();
                     var result = await web.ExecuteScriptAsync($"{script}\nplayWindowsSequence({json}); true;");
                     if (result != "true") throw new InvalidDataException("Cannot initialize the splash player.");
+                    Trace("Player ready");
                     if (!closing) FadeIn();
                 }
                 catch (Exception error) { Fail(error); }
@@ -136,6 +149,7 @@ internal sealed class Splash : Window
 
     private void Dissolve(Workspace? target, int ms)
     {
+        Trace("Dissolving");
         closing = true;
         poll.Stop();
         var duration = TimeSpan.FromMilliseconds(ms);
@@ -155,10 +169,17 @@ internal sealed class Splash : Window
             Move(HeightProperty, Height, bottom.Y - top.Y - Height);
         }
         var fade = new DoubleAnimation(Opacity, 0, duration) { EasingFunction = ease };
-        fade.Completed += (_, _) => {
+        // A disconnected desktop may suspend WPF rendering. Finish on wall time too.
+        var timeout = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(ms + 150) };
+        void Complete(object? sender, EventArgs e) {
+            if (!timeout.IsEnabled) return;
+            timeout.Stop();
             if (target != null) Workspace.SetForegroundWindow(target.Handle);
             Exit(smoke && !played ? 3 : 0);
-        };
+        }
+        timeout.Tick += Complete;
+        fade.Completed += Complete;
+        timeout.Start();
         BeginAnimation(OpacityProperty, fade);
     }
 

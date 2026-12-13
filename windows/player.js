@@ -40,6 +40,12 @@ function playWindowsSequence(cfg) {
   }
   movie.addEventListener("error", fallback);
   movie.addEventListener("ended", () => { send("played"); finish(); });
+  if (cfg.smoke) {
+    for (const event of ["loadedmetadata", "playing", "error", "stalled", "ended"]) {
+      movie.addEventListener(event, () => send(event + " " + (movie.error?.message || movie.currentTime)));
+    }
+    send("document " + document.visibilityState);
+  }
   movie.src = cfg.video;
   function speak() {
     const synth = window.speechSynthesis;
